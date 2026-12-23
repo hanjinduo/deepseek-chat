@@ -64,7 +64,16 @@ export default function ChatInput(props: ChatInputProps) {
             </button>
           </div>
           <div className="flex items-center gap-2">
-            {/* 模型选择在后续任务中加入 */}
+            <select
+              aria-label="模型"
+              value={props.model}
+              onChange={(e) => props.onModelChange(e.target.value as ModelId)}
+              disabled={streaming}
+              className="rounded-full border border-gray-200 bg-white px-3 py-1 text-xs text-gray-600 outline-none disabled:opacity-50"
+            >
+              <option value="deepseek-flash">DeepSeek-V4.1-Flash</option>
+              <option value="deepseek-v4-pro">DeepSeek-V4-Pro</option>
+            </select>
             {streaming ? (
               <button
                 type="button"
