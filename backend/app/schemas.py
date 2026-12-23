@@ -1,4 +1,7 @@
-from pydantic import BaseModel, ConfigDict, Field
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class UserOut(BaseModel):
@@ -22,3 +25,43 @@ class RegisterRequest(BaseModel):
 class LoginRequest(BaseModel):
     username: str
     password: str
+
+
+class ConversationCreate(BaseModel):
+    model: Literal["deepseek-flash", "deepseek-v4-pro"] = "deepseek-flash"
+
+
+class ConversationUpdate(BaseModel):
+    title: str = Field(max_length=100)
+
+    @field_validator("title")
+    @classmethod
+    def strip_title(cls, value: str) -> str:
+        title = value.strip()
+        if not title:
+            raise ValueError("标题不能为空")
+        return title
+
+
+class ConversationOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    title: str
+    model: str
+    created_at: datetime
+    updated_at: datetime
+
+
+class MessageOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    role: str
+    content: str
+    reasoning_content: str | None
+    annotations: list | None
+    model: str | None
+    thinking: bool
+    search: bool
+    created_at: datetime
