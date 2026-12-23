@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import ChatInput from './ChatInput'
@@ -78,5 +78,13 @@ describe('ChatInput', () => {
     expect(screen.getByLabelText('模型')).toBeDisabled()
     expect(screen.getByText('联网搜索仅支持 Flash 模型')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '联网搜索' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('does not submit while IME is composing', async () => {
+    const props = setup()
+    const box = screen.getByPlaceholderText('给 DeepSeek 发送消息')
+    await userEvent.type(box, '你好')
+    fireEvent.keyDown(box, { key: 'Enter', code: 'Enter', keyCode: 229, isComposing: true })
+    expect(props.onSend).not.toHaveBeenCalled()
   })
 })
