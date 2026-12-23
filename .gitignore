@@ -1,0 +1,26 @@
+# 环境变量与密钥
+.env
+*.env.local
+
+# 前端
+node_modules/
+dist/
+.vite/
+coverage/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# 测试与本地数据
+test_*.db
+*.log
+
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# 计划执行工作区
+.superpowers/
