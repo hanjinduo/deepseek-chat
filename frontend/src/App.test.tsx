@@ -1,11 +1,15 @@
-import { render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { screen } from '@testing-library/react'
+import { beforeEach, describe, expect, it } from 'vitest'
 import App from './App'
+import { renderWithAuth } from './test/utils'
+
+beforeEach(() => {
+  localStorage.clear()
+})
 
 describe('App', () => {
-  it('renders brand placeholder on home route', () => {
-    render(<MemoryRouter initialEntries={['/']}><App /></MemoryRouter>)
-    expect(screen.getByText('DeepSeek Chat')).toBeInTheDocument()
+  it('redirects unauthenticated home to login', async () => {
+    renderWithAuth(<App />, { route: '/' })
+    expect(await screen.findByRole('button', { name: '登录' })).toBeInTheDocument()
   })
 })
