@@ -30,6 +30,10 @@ export default function RegisterPage() {
       setError('密码长度至少 6 位')
       return
     }
+    if (new TextEncoder().encode(password).length > 72) {
+      setError('密码过长（UTF-8 编码不能超过 72 字节）')
+      return
+    }
     if (password !== confirmPassword) {
       setError('两次输入的密码不一致')
       return

@@ -87,7 +87,12 @@ export default function ChatPage() {
     setStreaming(false)
     const target = conversations.find((c) => c.id === id)
     if (target) {
-      setModel(toModelId(target.model))
+      const targetModel = toModelId(target.model)
+      setModel(targetModel)
+      // 联网搜索仅支持 Flash：切换会话恢复的模型不支持搜索时关闭搜索，保持不变量
+      if (search && targetModel !== 'deepseek-flash') {
+        setSearch(false)
+      }
     }
     setActiveId(id)
     setMessages([])
@@ -112,12 +117,27 @@ export default function ChatPage() {
 
   const handleDelete = async (id: number) => {
     if (!window.confirm('确定删除该会话吗？')) return
+    const deletingActive = activeId === id
+    if (deletingActive) {
+      abortRef.current?.abort()
+      abortRef.current = null
+      setStreaming(false)
+      loadSeqRef.current++
+    }
     await conversationsApi.remove(id)
     const next = conversations.filter((c) => c.id !== id)
     setConversations(next)
-    if (activeId === id) {
-      setActiveId(next.length > 0 ? next[0].id : null)
-      setMessages([])
+    if (deletingActive) {
+      if (next.length > 0) {
+        const nextConv = next[0]
+        setActiveId(nextConv.id)
+        setModel(toModelId(nextConv.model))
+        setMessages([])
+        void loadMessages(nextConv.id)
+      } else {
+        setActiveId(null)
+        setMessages([])
+      }
     }
   }
 
@@ -136,7 +156,8 @@ export default function ChatPage() {
       }
     }
     const targetId = convId
-    const sentModel = model
+    // 防御：开启联网搜索时始终使用 Flash，绝不发出 search + v4-pro 的非法组合
+    const sentModel: ModelId = search ? 'deepseek-flash' : model
 
     const userTempId = tempIdRef.current--
     const assistantTempId = tempIdRef.current--

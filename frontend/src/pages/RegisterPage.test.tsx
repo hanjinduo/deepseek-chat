@@ -34,6 +34,18 @@ describe('RegisterPage', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  it('rejects password over 72 bytes', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    renderWithAuth(<App />, { route: '/register' })
+    await userEvent.type(screen.getByLabelText('用户名'), 'alice')
+    await userEvent.type(screen.getByLabelText('密码'), '密'.repeat(25))
+    await userEvent.type(screen.getByLabelText('确认密码'), '密'.repeat(25))
+    await userEvent.click(screen.getByRole('button', { name: '注册' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('密码过长')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
   it('registers and navigates to chat', async () => {
     const fetchMock = vi.fn().mockImplementation((url: string) => {
       if (url === '/api/conversations') {

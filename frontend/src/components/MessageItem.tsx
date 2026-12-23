@@ -20,7 +20,10 @@ export default function MessageItem({ message }: { message: UiMessage }) {
   return (
     <div className="space-y-2">
       {message.reasoning && (
-        <ThinkingBlock content={message.reasoning} streaming={message.streaming} />
+        <ThinkingBlock
+          content={message.reasoning}
+          streaming={message.streaming && message.content.length === 0}
+        />
       )}
       {message.searchEvents.length > 0 && <SearchSteps events={message.searchEvents} />}
       <MarkdownRenderer content={message.content} />

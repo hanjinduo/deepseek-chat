@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { Conversation } from '../api/types'
@@ -52,5 +52,16 @@ describe('Sidebar', () => {
     expect(screen.getByText('alice')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: '退出' }))
     expect(props.onLogout).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not commit rename while IME is composing', async () => {
+    const props = baseProps()
+    render(<Sidebar {...props} />)
+    await userEvent.click(screen.getByRole('button', { name: '重命名会话' }))
+    const input = screen.getByLabelText('会话名称')
+    await userEvent.clear(input)
+    await userEvent.type(input, '新名字')
+    fireEvent.keyDown(input, { key: 'Enter', code: 'Enter', keyCode: 229, isComposing: true })
+    expect(props.onRename).not.toHaveBeenCalled()
   })
 })
