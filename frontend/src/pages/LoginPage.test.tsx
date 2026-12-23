@@ -11,16 +11,21 @@ beforeEach(() => {
 
 describe('LoginPage', () => {
   it('submits credentials and navigates to chat on success', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          access_token: 'tok',
-          token_type: 'bearer',
-          user: { id: 1, username: 'alice' },
-        }),
-        { status: 200 },
-      ),
-    )
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      if (url === '/api/conversations') {
+        return Promise.resolve(new Response(JSON.stringify([]), { status: 200 }))
+      }
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            access_token: 'tok',
+            token_type: 'bearer',
+            user: { id: 1, username: 'alice' },
+          }),
+          { status: 200 },
+        ),
+      )
+    })
     vi.stubGlobal('fetch', fetchMock)
     renderWithAuth(<App />, { route: '/login' })
     await userEvent.type(screen.getByLabelText('用户名'), 'alice')
@@ -36,7 +41,7 @@ describe('LoginPage', () => {
       username: 'alice',
       password: 'secret123',
     })
-    expect(await screen.findByText('聊天页面')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: '新建对话' })).toBeInTheDocument()
   })
 
   it('shows backend error message', async () => {

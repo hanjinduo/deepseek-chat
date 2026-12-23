@@ -1,5 +1,6 @@
 import { Route, Routes } from 'react-router-dom'
 import ProtectedRoute from './components/ProtectedRoute'
+import ChatPage from './pages/ChatPage'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
 
@@ -12,7 +13,7 @@ export default function App() {
         path="/"
         element={
           <ProtectedRoute>
-            <div>聊天页面</div>
+            <ChatPage />
           </ProtectedRoute>
         }
       />
