@@ -53,6 +53,21 @@ class ConversationOut(BaseModel):
     updated_at: datetime
 
 
+class ChatRequest(BaseModel):
+    conversation_id: int
+    content: str = Field(min_length=1, max_length=32000)
+    model: Literal["deepseek-flash", "deepseek-v4-pro"]
+    thinking: bool = False
+    search: bool = False
+
+    @field_validator("content", mode="before")
+    @classmethod
+    def strip_content(cls, value):
+        if isinstance(value, str):
+            return value.strip()
+        return value
+
+
 class MessageOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
