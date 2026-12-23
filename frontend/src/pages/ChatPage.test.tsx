@@ -197,4 +197,36 @@ describe('ChatPage streaming', () => {
     expect(await screen.findByText('已停止')).toBeInTheDocument()
     await waitFor(() => expect(box).not.toBeDisabled())
   })
+
+  it('sends thinking flag and renders reasoning panel', async () => {
+    listMock.mockResolvedValue([conv(1, '会话一')])
+    let capturedBody: { thinking: boolean } | undefined
+    let finish!: () => void
+    streamChatMock.mockImplementation((body, handlers) => {
+      capturedBody = body
+      handlers.onReasoning?.({ delta: '推理过程' })
+      return new Promise<void>((resolve) => {
+        finish = () => {
+          handlers.onDone?.({ message_id: 5, finish_reason: 'stop', usage: {} })
+          resolve()
+        }
+      })
+    })
+
+    renderWithAuth(<ChatPage />)
+    expect((await screen.findAllByText('会话一')).length).toBeGreaterThan(0)
+    await userEvent.click(screen.getByRole('button', { name: '深度思考' }))
+    await userEvent.type(screen.getByPlaceholderText('给 DeepSeek 发送消息'), '想一想')
+    await userEvent.click(screen.getByRole('button', { name: '发送' }))
+
+    await waitFor(() => expect(capturedBody?.thinking).toBe(true))
+    expect(await screen.findByText('推理过程')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /深度思考中/ })).toHaveAttribute('aria-expanded', 'true')
+
+    await act(async () => {
+      finish()
+    })
+    const finishedButton = await screen.findByRole('button', { name: /已深度思考/ })
+    expect(finishedButton).toHaveAttribute('aria-expanded', 'false')
+  })
 })
