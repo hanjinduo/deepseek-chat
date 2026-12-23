@@ -63,4 +63,20 @@ describe('ChatInput', () => {
     expect(screen.getByRole('option', { name: 'DeepSeek-V4.1-Flash' })).toHaveValue('deepseek-flash')
     expect(screen.getByRole('option', { name: 'DeepSeek-V4-Pro' })).toHaveValue('deepseek-v4-pro')
   })
+
+  it('locks model to Flash while web search is enabled', async () => {
+    const props = setup({ model: 'deepseek-v4-pro' })
+    const button = screen.getByRole('button', { name: '联网搜索' })
+    expect(button).toHaveAttribute('aria-pressed', 'false')
+    await userEvent.click(button)
+    expect(props.onModelChange).toHaveBeenCalledWith('deepseek-flash')
+    expect(props.onSearchChange).toHaveBeenCalledWith(true)
+  })
+
+  it('disables model select when search is true', () => {
+    setup({ search: true })
+    expect(screen.getByLabelText('模型')).toBeDisabled()
+    expect(screen.getByText('联网搜索仅支持 Flash 模型')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '联网搜索' })).toHaveAttribute('aria-pressed', 'true')
+  })
 })

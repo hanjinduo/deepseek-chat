@@ -35,6 +35,14 @@ export default function ChatInput(props: ChatInputProps) {
     }
   }
 
+  const handleSearchToggle = () => {
+    const next = !props.search
+    if (next && props.model !== 'deepseek-flash') {
+      props.onModelChange('deepseek-flash')
+    }
+    props.onSearchChange(next)
+  }
+
   return (
     <div className="mx-auto w-full max-w-3xl px-6 pb-6">
       <div className="rounded-2xl border border-gray-200 bg-white p-3 shadow-sm">
@@ -62,13 +70,29 @@ export default function ChatInput(props: ChatInputProps) {
             >
               深度思考
             </button>
+            <button
+              type="button"
+              aria-pressed={props.search}
+              onClick={handleSearchToggle}
+              disabled={unavailable}
+              className={`rounded-full border px-3 py-1 text-xs transition disabled:opacity-50 ${
+                props.search
+                  ? 'border-blue-200 bg-blue-50 text-blue-600'
+                  : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'
+              }`}
+            >
+              联网搜索
+            </button>
+            {props.search && (
+              <span className="text-[11px] text-gray-400">联网搜索仅支持 Flash 模型</span>
+            )}
           </div>
           <div className="flex items-center gap-2">
             <select
               aria-label="模型"
               value={props.model}
               onChange={(e) => props.onModelChange(e.target.value as ModelId)}
-              disabled={streaming}
+              disabled={streaming || props.search}
               className="rounded-full border border-gray-200 bg-white px-3 py-1 text-xs text-gray-600 outline-none disabled:opacity-50"
             >
               <option value="deepseek-flash">DeepSeek-V4.1-Flash</option>
