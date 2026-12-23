@@ -264,4 +264,46 @@ describe('ChatPage streaming', () => {
     await userEvent.click(screen.getByRole('button', { name: '新建对话' }))
     await waitFor(() => expect(createMock).toHaveBeenCalledWith('deepseek-v4-pro'))
   })
+
+  it('sends search flag and shows search steps and citations', async () => {
+    listMock.mockResolvedValue([conv(1, '会话一')])
+    let capturedBody: { search: boolean; model: string } | undefined
+    streamChatMock.mockImplementation(async (body, handlers) => {
+      capturedBody = body
+      handlers.onSearch?.({
+        type: 'call_started',
+        step: 0,
+        call: { id: 'c1', action: { type: 'search', queries: ['天气'] } },
+      })
+      handlers.onSearch?.({
+        type: 'call_completed',
+        step: 0,
+        call: {
+          id: 'c1',
+          status: 'completed',
+          sources: [{ type: 'url', url: 'https://a.com', title: '天气网' }],
+        },
+      })
+      handlers.onAnnotations?.({ items: [{ url: 'https://b.com', title: 'B' }] })
+      handlers.onContent?.({ delta: '答案' })
+      handlers.onDone?.({ message_id: 12, finish_reason: 'stop', usage: {} })
+    })
+
+    renderWithAuth(<ChatPage />)
+    expect((await screen.findAllByText('会话一')).length).toBeGreaterThan(0)
+    await userEvent.selectOptions(screen.getByLabelText('模型'), 'deepseek-v4-pro')
+    await userEvent.click(screen.getByRole('button', { name: '联网搜索' }))
+    const select = screen.getByLabelText('模型') as HTMLSelectElement
+    expect(select.value).toBe('deepseek-flash')
+    expect(select).toBeDisabled()
+    expect(screen.getByText('联网搜索仅支持 Flash 模型')).toBeInTheDocument()
+
+    await userEvent.type(screen.getByPlaceholderText('给 DeepSeek 发送消息'), '今天天气')
+    await userEvent.click(screen.getByRole('button', { name: '发送' }))
+
+    await waitFor(() => expect(capturedBody).toMatchObject({ search: true, model: 'deepseek-flash' }))
+    expect(await screen.findByText('已搜索 1 个来源')).toBeInTheDocument()
+    const sourceLink = screen.getByRole('link', { name: 'B' })
+    expect(sourceLink).toHaveAttribute('target', '_blank')
+  })
 })
