@@ -35,16 +35,21 @@ describe('RegisterPage', () => {
   })
 
   it('registers and navigates to chat', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          access_token: 'tok',
-          token_type: 'bearer',
-          user: { id: 2, username: 'alice' },
-        }),
-        { status: 201 },
-      ),
-    )
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      if (url === '/api/conversations') {
+        return Promise.resolve(new Response(JSON.stringify([]), { status: 200 }))
+      }
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            access_token: 'tok',
+            token_type: 'bearer',
+            user: { id: 2, username: 'alice' },
+          }),
+          { status: 201 },
+        ),
+      )
+    })
     vi.stubGlobal('fetch', fetchMock)
     renderWithAuth(<App />, { route: '/register' })
     await userEvent.type(screen.getByLabelText('用户名'), 'alice')
@@ -53,6 +58,6 @@ describe('RegisterPage', () => {
     await userEvent.click(screen.getByRole('button', { name: '注册' }))
     await waitFor(() => expect(fetchMock).toHaveBeenCalled())
     expect(fetchMock.mock.calls[0][0]).toBe('/api/auth/register')
-    expect(await screen.findByText('聊天页面')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: '新建对话' })).toBeInTheDocument()
   })
 })
