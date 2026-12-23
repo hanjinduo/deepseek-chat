@@ -201,10 +201,12 @@ describe('ChatPage streaming', () => {
   it('sends thinking flag and renders reasoning panel', async () => {
     listMock.mockResolvedValue([conv(1, '会话一')])
     let capturedBody: { thinking: boolean } | undefined
+    let emitContent!: () => void
     let finish!: () => void
     streamChatMock.mockImplementation((body, handlers) => {
       capturedBody = body
       handlers.onReasoning?.({ delta: '推理过程' })
+      emitContent = () => handlers.onContent?.({ delta: '正文内容' })
       return new Promise<void>((resolve) => {
         finish = () => {
           handlers.onDone?.({ message_id: 5, finish_reason: 'stop', usage: {} })
@@ -223,11 +225,93 @@ describe('ChatPage streaming', () => {
     expect(await screen.findByText('推理过程')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /深度思考中/ })).toHaveAttribute('aria-expanded', 'true')
 
+    // 正文开始输出后，思考面板应变为"已深度思考"并自动收起（此时整条消息仍在流式生成）
+    await act(async () => {
+      emitContent()
+    })
+    expect(await screen.findByText('正文内容')).toBeInTheDocument()
+    const answeredButton = await screen.findByRole('button', { name: /已深度思考/ })
+    expect(answeredButton).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('button', { name: '停止' })).toBeInTheDocument()
+
     await act(async () => {
       finish()
     })
-    const finishedButton = await screen.findByRole('button', { name: /已深度思考/ })
-    expect(finishedButton).toHaveAttribute('aria-expanded', 'false')
+    await waitFor(() => expect(screen.queryByRole('button', { name: '停止' })).not.toBeInTheDocument())
+  })
+
+  it('loads next conversation history and model after deleting active conversation', async () => {
+    listMock.mockResolvedValue([
+      conv(1, '会话一', 'deepseek-flash'),
+      conv(2, '会话二', 'deepseek-v4-pro'),
+    ])
+    messagesMock.mockImplementation((id: number) =>
+      Promise.resolve(id === 1 ? [message(1, 'user', '旧会话问题')] : [message(2, 'user', '第二个会话的问题')]),
+    )
+    removeMock.mockResolvedValue(undefined)
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+
+    renderWithAuth(<ChatPage />)
+    expect((await screen.findAllByText('会话一')).length).toBeGreaterThan(0)
+    await userEvent.click(screen.getAllByRole('button', { name: '删除会话' })[0])
+
+    await waitFor(() => expect(removeMock).toHaveBeenCalledWith(1))
+    expect(await screen.findByText('第二个会话的问题')).toBeInTheDocument()
+    expect((screen.getByLabelText('模型') as HTMLSelectElement).value).toBe('deepseek-v4-pro')
+  })
+
+  it('turns off search when switching to a V4 Pro conversation', async () => {
+    listMock.mockResolvedValue([
+      conv(1, '会话一', 'deepseek-flash'),
+      conv(2, '会话二', 'deepseek-v4-pro'),
+    ])
+    let capturedBody: { model: string; search: boolean } | undefined
+    streamChatMock.mockImplementation(async (body, handlers) => {
+      capturedBody = body
+      handlers.onDone?.({ message_id: 20, finish_reason: 'stop', usage: {} })
+    })
+
+    renderWithAuth(<ChatPage />)
+    expect((await screen.findAllByText('会话一')).length).toBeGreaterThan(0)
+    await userEvent.click(screen.getByRole('button', { name: '联网搜索' }))
+    expect(screen.getByRole('button', { name: '联网搜索' })).toHaveAttribute('aria-pressed', 'true')
+
+    await userEvent.click(screen.getByText('会话二'))
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: '联网搜索' })).toHaveAttribute('aria-pressed', 'false'),
+    )
+    const select = screen.getByLabelText('模型') as HTMLSelectElement
+    expect(select.value).toBe('deepseek-v4-pro')
+    expect(select).not.toBeDisabled()
+
+    await userEvent.type(screen.getByPlaceholderText('给 DeepSeek 发送消息'), '你好')
+    await userEvent.click(screen.getByRole('button', { name: '发送' }))
+    await waitFor(() =>
+      expect(capturedBody).toMatchObject({ model: 'deepseek-v4-pro', search: false }),
+    )
+  })
+
+  it('aborts streaming when deleting active conversation', async () => {
+    listMock.mockResolvedValue([conv(1, '会话一'), conv(2, '会话二')])
+    let capturedSignal: AbortSignal | undefined
+    streamChatMock.mockImplementation((_body, _handlers, signal) => {
+      capturedSignal = signal
+      return new Promise<void>((resolve) => {
+        signal?.addEventListener('abort', () => resolve())
+      })
+    })
+    removeMock.mockResolvedValue(undefined)
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+
+    renderWithAuth(<ChatPage />)
+    expect((await screen.findAllByText('会话一')).length).toBeGreaterThan(0)
+    await userEvent.type(screen.getByPlaceholderText('给 DeepSeek 发送消息'), '你好')
+    await userEvent.click(screen.getByRole('button', { name: '发送' }))
+    await screen.findByRole('button', { name: '停止' })
+
+    await userEvent.click(screen.getAllByRole('button', { name: '删除会话' })[0])
+    await waitFor(() => expect(removeMock).toHaveBeenCalledWith(1))
+    expect(capturedSignal?.aborted).toBe(true)
   })
 
   it('restores conversation model on selection', async () => {

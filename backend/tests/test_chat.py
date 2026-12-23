@@ -175,3 +175,39 @@ def test_chat_client_disconnect_saves_partial_cancelled(client, auth_headers, mo
         msg = db.query(Message).filter_by(conversation_id=cid, role="assistant").one()
         assert msg.content == "你好，"
         assert msg.finish_reason == "cancelled"
+
+
+def test_chat_conversation_deleted_mid_stream_emits_error_without_crash(client, auth_headers, monkeypatch):
+    import asyncio
+    from app.models import User
+    from app.routers.chat import build_event_stream
+    from app.schemas import ChatRequest
+
+    install_fake_stream(monkeypatch, [UpstreamEvent("content", {"delta": "部分"}),
+                                       UpstreamEvent("finish", {"finish_reason": "stop"})], {})
+    headers = auth_headers()
+    cid = client.post("/api/conversations", headers=headers, json={}).json()["id"]
+
+    async def drive():
+        db = SessionLocal()
+        user = db.query(User).filter_by(username="alice").one()
+        conv = db.get(Conversation, cid)
+        req = ChatRequest(conversation_id=cid, content="hi", model="deepseek-flash")
+        gen = build_event_stream(db, user, conv, req)
+        chunks = [await gen.__anext__()]  # meta
+        # 模拟流过程中会话被另一个请求删除
+        other = SessionLocal()
+        other.query(Message).filter_by(conversation_id=cid).delete()
+        other.query(Conversation).filter_by(id=cid).delete()
+        other.commit()
+        other.close()
+        async for chunk in gen:
+            chunks.append(chunk)
+        db.close()
+        return chunks
+
+    chunks = asyncio.run(drive())
+    assert any("会话已被删除" in chunk for chunk in chunks)
+    with SessionLocal() as db:
+        assert db.get(Conversation, cid) is None
+        assert db.query(Message).filter_by(conversation_id=cid).count() == 0

@@ -33,6 +33,11 @@ def test_register_invalid_input_returns_422(client, payload):
     assert client.post("/api/auth/register", json=payload).status_code == 422
 
 
+def test_register_password_over_72_bytes_returns_422(client):
+    resp = client.post("/api/auth/register", json={"username": "alice", "password": "密" * 30})
+    assert resp.status_code == 422
+
+
 def test_login_and_me(client, auth_headers):
     headers = auth_headers()
     me = client.get("/api/auth/me", headers=headers)
