@@ -98,7 +98,11 @@ async def build_event_stream(
     finish_reason: str | None = None
     usage: dict | None = None
 
-    def save_assistant(status: str) -> Message:
+    def save_assistant(status: str) -> Message | None:
+        # 流式过程中会话可能已被其他请求删除，此时跳过落库
+        exists = db.query(Conversation.id).filter(Conversation.id == conversation.id).first()
+        if exists is None:
+            return None
         message = Message(
             conversation_id=conversation.id,
             role="assistant",
@@ -146,6 +150,9 @@ async def build_event_stream(
                 return
 
         saved = save_assistant(finish_reason or "stop")
+        if saved is None:
+            yield format_sse("error", {"message": "会话已被删除"})
+            return
         yield format_sse(
             "done",
             {
@@ -160,7 +167,10 @@ async def build_event_stream(
         raise
     except Exception:
         if content_parts or reasoning_parts:
-            save_assistant("error")
+            try:
+                save_assistant("error")
+            except Exception:
+                db.rollback()
         yield format_sse("error", {"message": "服务异常，请稍后重试"})
 
 

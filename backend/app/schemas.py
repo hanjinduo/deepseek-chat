@@ -21,6 +21,14 @@ class RegisterRequest(BaseModel):
     username: str = Field(min_length=3, max_length=32, pattern=r"^[A-Za-z0-9_]+$")
     password: str = Field(min_length=6, max_length=72)
 
+    @field_validator("password")
+    @classmethod
+    def password_within_bcrypt_limit(cls, value: str) -> str:
+        # bcrypt 只接受不超过 72 字节的密码，多字节字符按 UTF-8 字节数校验
+        if len(value.encode("utf-8")) > 72:
+            raise ValueError("密码过长（UTF-8 编码不能超过 72 字节）")
+        return value
+
 
 class LoginRequest(BaseModel):
     username: str

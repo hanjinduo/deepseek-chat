@@ -1,12 +1,15 @@
 from datetime import datetime, timezone
 
 from sqlalchemy import JSON, BigInteger, Boolean, DateTime, ForeignKey, Index, Integer, String, Text
+from sqlalchemy.dialects.mysql import MEDIUMTEXT
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
 
 # SQLite 测试库要求主键为 INTEGER 才能自增，MySQL 使用 BIGINT
 IDType = BigInteger().with_variant(Integer, "sqlite")
+# 长中文内容在 utf8mb4 下可超过 TEXT 的 64KB 上限，MySQL 使用 MEDIUMTEXT
+LongText = Text().with_variant(MEDIUMTEXT, "mysql")
 
 
 def utcnow() -> datetime:
@@ -61,8 +64,8 @@ class Message(Base):
         index=True,
     )
     role: Mapped[str] = mapped_column(String(16), nullable=False)
-    content: Mapped[str] = mapped_column(Text, nullable=False, default="")
-    reasoning_content: Mapped[str | None] = mapped_column(Text, nullable=True)
+    content: Mapped[str] = mapped_column(LongText, nullable=False, default="")
+    reasoning_content: Mapped[str | None] = mapped_column(LongText, nullable=True)
     annotations: Mapped[list | None] = mapped_column(JSON, nullable=True)
     server_tool_calls: Mapped[list | None] = mapped_column(JSON, nullable=True)
     model: Mapped[str | None] = mapped_column(String(32), nullable=True)
