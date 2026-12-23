@@ -1,0 +1,7 @@
+#!/bin/sh
+branch="${HOOK_BRANCH:-$(git symbolic-ref --quiet --short HEAD 2>/dev/null || echo detached)}"
+if [ "$branch" = "main" ]; then
+  echo "禁止在 main 分支提交。请从 dev 切出 feature 分支。" >&2
+  exit 1
+fi
+exit 0

@@ -1,0 +1,13 @@
+#!/bin/sh
+branch="${HOOK_BRANCH:-$(git symbolic-ref --quiet --short HEAD 2>/dev/null || echo detached)}"
+if [ "$branch" = "main" ]; then
+  echo "禁止从 main 分支推送。" >&2
+  exit 1
+fi
+while read local_ref local_sha remote_ref remote_sha; do
+  if [ "$remote_ref" = "refs/heads/main" ]; then
+    echo "禁止向 main 分支推送，请通过 PR 合并。" >&2
+    exit 1
+  fi
+done
+exit 0
