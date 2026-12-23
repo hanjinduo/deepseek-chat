@@ -24,6 +24,10 @@ function emptyAssistant(id: number): UiMessage {
   }
 }
 
+function toModelId(value: string | undefined): ModelId {
+  return value === 'deepseek-v4-pro' ? 'deepseek-v4-pro' : 'deepseek-flash'
+}
+
 export default function ChatPage() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
@@ -62,6 +66,7 @@ export default function ChatPage() {
         setConversations(list)
         if (list.length > 0) {
           setActiveId(list[0].id)
+          setModel(toModelId(list[0].model))
           void loadMessages(list[0].id)
         }
       })
@@ -80,6 +85,10 @@ export default function ChatPage() {
     abortRef.current?.abort()
     abortRef.current = null
     setStreaming(false)
+    const target = conversations.find((c) => c.id === id)
+    if (target) {
+      setModel(toModelId(target.model))
+    }
     setActiveId(id)
     setMessages([])
     void loadMessages(id)
@@ -127,6 +136,7 @@ export default function ChatPage() {
       }
     }
     const targetId = convId
+    const sentModel = model
 
     const userTempId = tempIdRef.current--
     const assistantTempId = tempIdRef.current--
@@ -167,7 +177,7 @@ export default function ChatPage() {
 
     try {
       await streamChat(
-        { conversation_id: targetId, content, model, thinking, search },
+        { conversation_id: targetId, content, model: sentModel, thinking, search },
         {
           onMeta: (data) => {
             setConversations((prev) =>
@@ -212,7 +222,7 @@ export default function ChatPage() {
               const current = prev.find((c) => c.id === targetId)
               if (!current) return prev
               return [
-                { ...current, updated_at: new Date().toISOString() },
+                { ...current, model: sentModel, updated_at: new Date().toISOString() },
                 ...prev.filter((c) => c.id !== targetId),
               ]
             })

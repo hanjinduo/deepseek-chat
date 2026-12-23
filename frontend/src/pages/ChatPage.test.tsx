@@ -229,4 +229,39 @@ describe('ChatPage streaming', () => {
     const finishedButton = await screen.findByRole('button', { name: /已深度思考/ })
     expect(finishedButton).toHaveAttribute('aria-expanded', 'false')
   })
+
+  it('restores conversation model on selection', async () => {
+    listMock.mockResolvedValue([
+      conv(1, '会话一', 'deepseek-flash'),
+      conv(2, '会话二', 'deepseek-v4-pro'),
+    ])
+
+    renderWithAuth(<ChatPage />)
+    expect((await screen.findAllByText('会话一')).length).toBeGreaterThan(0)
+    const select = screen.getByLabelText('模型') as HTMLSelectElement
+    expect(select.value).toBe('deepseek-flash')
+    await userEvent.click(screen.getByText('会话二'))
+    await waitFor(() => expect(select.value).toBe('deepseek-v4-pro'))
+  })
+
+  it('sends selected model and creates conversations with current model', async () => {
+    listMock.mockResolvedValue([conv(1, '会话一')])
+    createMock.mockResolvedValue(conv(2, '新对话', 'deepseek-v4-pro'))
+    let capturedBody: { model: string } | undefined
+    streamChatMock.mockImplementation(async (body, handlers) => {
+      capturedBody = body
+      handlers.onDone?.({ message_id: 9, finish_reason: 'stop', usage: {} })
+    })
+
+    renderWithAuth(<ChatPage />)
+    expect((await screen.findAllByText('会话一')).length).toBeGreaterThan(0)
+    await userEvent.selectOptions(screen.getByLabelText('模型'), 'deepseek-v4-pro')
+    await userEvent.type(screen.getByPlaceholderText('给 DeepSeek 发送消息'), '你好')
+    await userEvent.click(screen.getByRole('button', { name: '发送' }))
+    await waitFor(() => expect(capturedBody).toMatchObject({ model: 'deepseek-v4-pro' }))
+
+    await userEvent.selectOptions(screen.getByLabelText('模型'), 'deepseek-v4-pro')
+    await userEvent.click(screen.getByRole('button', { name: '新建对话' }))
+    await waitFor(() => expect(createMock).toHaveBeenCalledWith('deepseek-v4-pro'))
+  })
 })

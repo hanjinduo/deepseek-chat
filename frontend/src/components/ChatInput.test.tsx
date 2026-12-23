@@ -53,4 +53,14 @@ describe('ChatInput', () => {
     setup({ thinking: true })
     expect(screen.getByRole('button', { name: '深度思考' })).toHaveAttribute('aria-pressed', 'true')
   })
+
+  it('switches model through the select', async () => {
+    const props = setup()
+    const select = screen.getByLabelText('模型') as HTMLSelectElement
+    expect(select.value).toBe('deepseek-flash')
+    await userEvent.selectOptions(select, 'deepseek-v4-pro')
+    expect(props.onModelChange).toHaveBeenCalledWith('deepseek-v4-pro')
+    expect(screen.getByRole('option', { name: 'DeepSeek-V4.1-Flash' })).toHaveValue('deepseek-flash')
+    expect(screen.getByRole('option', { name: 'DeepSeek-V4-Pro' })).toHaveValue('deepseek-v4-pro')
+  })
 })
