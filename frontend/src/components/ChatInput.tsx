@@ -49,7 +49,19 @@ export default function ChatInput(props: ChatInputProps) {
         />
         <div className="mt-1 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            {/* 深度思考、联网搜索 pill 开关在后续任务中加入 */}
+            <button
+              type="button"
+              aria-pressed={props.thinking}
+              onClick={() => props.onThinkingChange(!props.thinking)}
+              disabled={unavailable}
+              className={`rounded-full border px-3 py-1 text-xs transition disabled:opacity-50 ${
+                props.thinking
+                  ? 'border-blue-200 bg-blue-50 text-blue-600'
+                  : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'
+              }`}
+            >
+              深度思考
+            </button>
           </div>
           <div className="flex items-center gap-2">
             {/* 模型选择在后续任务中加入 */}

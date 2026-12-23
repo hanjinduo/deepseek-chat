@@ -40,4 +40,17 @@ describe('ChatInput', () => {
     await userEvent.click(screen.getByRole('button', { name: '停止' }))
     expect(props.onStop).toHaveBeenCalledTimes(1)
   })
+
+  it('toggles deep thinking via pill button', async () => {
+    const props = setup()
+    const button = screen.getByRole('button', { name: '深度思考' })
+    expect(button).toHaveAttribute('aria-pressed', 'false')
+    await userEvent.click(button)
+    expect(props.onThinkingChange).toHaveBeenCalledWith(true)
+  })
+
+  it('reflects active thinking state', () => {
+    setup({ thinking: true })
+    expect(screen.getByRole('button', { name: '深度思考' })).toHaveAttribute('aria-pressed', 'true')
+  })
 })
